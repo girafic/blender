@@ -1174,9 +1174,17 @@ enum eSpace_Type : char {
   SPACE_CLIP = 20,
   SPACE_TOPBAR = 21,
   SPACE_STATUSBAR = 22,
-  SPACE_SPREADSHEET = 23
+  SPACE_SPREADSHEET = 23,
+  /**
+   * 2D UI/UX design canvas. Infinite, zoom-able artboard for assembling frames,
+   * shapes and components - similar in spirit to Figma/Penpot but native to Blender.
+   *
+   * NOTE: Once any user has saved a `.blend` file containing this enum value, the
+   * numeric value (24) is permanent. Never reuse, reorder or renumber it.
+   */
+  SPACE_UIDESIGN = 24
 
-#define SPACE_TYPE_NUM (SPACE_SPREADSHEET + 1)
+#define SPACE_TYPE_NUM (SPACE_UIDESIGN + 1)
 };
 
 /* use for function args */

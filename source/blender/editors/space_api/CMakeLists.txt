@@ -38,6 +38,7 @@ set(LIB
   bf_editor_space_statusbar
   bf_editor_space_text
   bf_editor_space_topbar
+  bf_editor_space_uidesign
   bf_editor_space_userpref
   bf_editor_space_view3d
   PRIVATE bf::gpu

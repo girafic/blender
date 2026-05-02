@@ -76,6 +76,10 @@ struct SpaceSpreadsheet_Runtime;
 struct SpreadsheetColumnRuntime;
 }  // namespace ed::spreadsheet
 
+namespace ed::uidesign {
+struct SpaceUIDesign_Runtime;
+}  // namespace ed::uidesign
+
 namespace ed::outliner {
 struct TreeElement;
 }
@@ -1289,6 +1293,121 @@ struct SpreadsheetRowFilter {
   float value_float4[4] = {};
   float value_color[4] = {};
   char _pad1[4] = {};
+};
+
+/** \} */
+
+/* -------------------------------------------------------------------- */
+/** \name UI Design Editor
+ *
+ * 2D UI/UX design canvas: an infinite, zoom-able artboard for assembling frames,
+ * shapes and components. Phase 1 keeps the design data inline on the SpaceLink so
+ * the editor is fully self-contained while a richer ID-block representation is
+ * developed in a follow-up.
+ * \{ */
+
+/** Type discriminator for #UIDesignNode. */
+enum eUIDesignNodeType {
+  UI_DESIGN_NODE_FRAME = 0,
+  UI_DESIGN_NODE_RECT = 1,
+  UI_DESIGN_NODE_ELLIPSE = 2,
+  UI_DESIGN_NODE_TEXT = 3,
+  UI_DESIGN_NODE_GROUP = 4,
+};
+
+/** Per-node flags. */
+enum eUIDesignNodeFlag {
+  UI_DESIGN_NODE_SELECTED = 1 << 0,
+  UI_DESIGN_NODE_HIDDEN = 1 << 1,
+  UI_DESIGN_NODE_LOCKED = 1 << 2,
+  UI_DESIGN_NODE_CLIP_CHILDREN = 1 << 3,
+};
+
+/**
+ * A single node in the design tree.
+ *
+ * Node-type-specific data (text content, image refs, vector path points) is
+ * kept on this struct as opaque heap allocations rather than a discriminated
+ * union, to keep DNA POD layout simple and forward-compatible.
+ */
+struct UIDesignNode {
+  struct UIDesignNode *next = nullptr, *prev = nullptr;
+
+  /** #eUIDesignNodeType */
+  int8_t type = 0;
+  /** #eUIDesignNodeFlag */
+  uint8_t flag = 0;
+  char _pad0[2] = {};
+
+  /** Display name, also used as Outliner / Layers panel label. */
+  char name[/*MAX_NAME*/ 64] = "";
+
+  /** Local transform relative to parent (canvas space). */
+  float position[2] = {0.0f, 0.0f};
+  float size[2] = {0.0f, 0.0f};
+  /** Rotation in radians. */
+  float rotation = 0.0f;
+
+  /** Per-corner radii (top-left, top-right, bottom-right, bottom-left). */
+  float corner_radius[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+
+  /** Fill color (premultiplied RGBA). */
+  float fill_color[4] = {0.85f, 0.85f, 0.85f, 1.0f};
+  /** Stroke color (premultiplied RGBA). */
+  float stroke_color[4] = {0.1f, 0.1f, 0.1f, 1.0f};
+  /** Stroke width in canvas pixels. 0 disables stroke. */
+  float stroke_width = 0.0f;
+  float opacity = 1.0f;
+
+  /** Children for FRAME/GROUP nodes. */
+  ListBaseT<struct UIDesignNode> children = {nullptr, nullptr};
+
+  /** Type-specific payload, owned by this node. Layout depends on #type. */
+  void *type_data = nullptr;
+};
+
+/** UI Design 2D canvas / artboard. */
+struct SpaceUIDesign {
+  SpaceLink *next = nullptr, *prev = nullptr;
+  /** Storage of regions for inactive spaces. */
+  ListBaseT<ARegion> regionbase = {nullptr, nullptr};
+  char spacetype = 0;
+  char link_flag = 0;
+  char _pad0[6] = {};
+  /* End 'SpaceLink' header. */
+
+  /* Document title (display only, no IDs yet). */
+  char doc_name[/*MAX_NAME*/ 64] = "";
+
+  /** Top-level nodes on the canvas. */
+  ListBaseT<UIDesignNode> nodes = {nullptr, nullptr};
+
+  /** Current zoom factor, mirrors view2d but kept around for UI display. */
+  float zoom = 1.0f;
+  /** Background canvas color. */
+  float background_color[4] = {0.18f, 0.18f, 0.20f, 1.0f};
+
+  /** Spacing of the small grid in canvas units. */
+  float grid_spacing = 8.0f;
+  /** Number of small steps per major grid line. */
+  int grid_subdivisions = 8;
+
+  /** eUIDesignSpaceFlag - global per-space flags. */
+  uint32_t flag = 0;
+  char _pad1[4] = {};
+
+  /** Last-known cursor in canvas space (for status display). */
+  float cursor[2] = {0.0f, 0.0f};
+
+  /** Opaque runtime data, never written to disk. */
+  ed::uidesign::SpaceUIDesign_Runtime *runtime = nullptr;
+};
+
+/** #SpaceUIDesign.flag */
+enum eUIDesignSpaceFlag {
+  UI_DESIGN_SPACE_SHOW_GRID = 1 << 0,
+  UI_DESIGN_SPACE_SHOW_RULERS = 1 << 1,
+  UI_DESIGN_SPACE_SNAP_TO_GRID = 1 << 2,
 };
 
 /** \} */

@@ -172,6 +172,11 @@ const EnumPropertyItem rna_enum_space_type_items[] = {
      ICON_SPREADSHEET,
      "Spreadsheet",
      "Explore geometry data in a table"},
+    {SPACE_UIDESIGN,
+     "UIDESIGN_EDITOR",
+     ICON_NONE,
+     "UI Design Editor",
+     "Infinite 2D canvas for assembling UI/UX designs"},
     {SPACE_USERPREF,
      "PREFERENCES",
      ICON_PREFERENCES,
@@ -753,6 +758,8 @@ static StructRNA *rna_Space_refine(PointerRNA *ptr)
       return RNA_SpaceClipEditor;
     case SPACE_SPREADSHEET:
       return RNA_SpaceSpreadsheet;
+    case SPACE_UIDESIGN:
+      return RNA_SpaceUIDesign;
 
       /* Currently no type info. */
     case SPACE_SCRIPT:
@@ -7463,6 +7470,153 @@ static void rna_def_space_console(BlenderRNA *brna)
   RNA_def_property_ui_text(prop, "Output", "Command output");
 }
 
+static void rna_def_uidesign_node(BlenderRNA *brna)
+{
+  StructRNA *srna;
+  PropertyRNA *prop;
+
+  static const EnumPropertyItem node_type_items[] = {
+      {UI_DESIGN_NODE_FRAME, "FRAME", 0, "Frame", "Container frame with optional auto-layout"},
+      {UI_DESIGN_NODE_RECT, "RECT", 0, "Rectangle", "Solid filled rectangle"},
+      {UI_DESIGN_NODE_ELLIPSE, "ELLIPSE", 0, "Ellipse", "Filled ellipse"},
+      {UI_DESIGN_NODE_TEXT, "TEXT", 0, "Text", "Text label"},
+      {UI_DESIGN_NODE_GROUP, "GROUP", 0, "Group", "Group of nodes"},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+
+  srna = RNA_def_struct(brna, "UIDesignNode", nullptr);
+  RNA_def_struct_sdna(srna, "UIDesignNode");
+  RNA_def_struct_ui_text(srna, "UI Design Node", "A single node on the UI design canvas");
+
+  prop = RNA_def_property(srna, "name", PROP_STRING, PROP_NONE);
+  RNA_def_property_ui_text(prop, "Name", "Display name of this node");
+  RNA_def_struct_name_property(srna, prop);
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_UIDESIGN, nullptr);
+
+  prop = RNA_def_property(srna, "type", PROP_ENUM, PROP_NONE);
+  RNA_def_property_enum_items(prop, node_type_items);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+  RNA_def_property_ui_text(prop, "Type", "Discriminator for node-specific behavior");
+
+  prop = RNA_def_property(srna, "position", PROP_FLOAT, PROP_XYZ);
+  RNA_def_property_float_sdna(prop, nullptr, "position");
+  RNA_def_property_array(prop, 2);
+  RNA_def_property_ui_text(prop, "Position", "Position of this node in canvas space");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_UIDESIGN, nullptr);
+
+  prop = RNA_def_property(srna, "size", PROP_FLOAT, PROP_XYZ);
+  RNA_def_property_float_sdna(prop, nullptr, "size");
+  RNA_def_property_array(prop, 2);
+  RNA_def_property_ui_text(prop, "Size", "Width and height of this node");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_UIDESIGN, nullptr);
+
+  prop = RNA_def_property(srna, "rotation", PROP_FLOAT, PROP_ANGLE);
+  RNA_def_property_ui_text(prop, "Rotation", "Rotation around node origin");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_UIDESIGN, nullptr);
+
+  prop = RNA_def_property(srna, "corner_radius", PROP_FLOAT, PROP_PIXEL);
+  RNA_def_property_float_sdna(prop, nullptr, "corner_radius");
+  RNA_def_property_array(prop, 4);
+  RNA_def_property_ui_text(
+      prop, "Corner Radius", "Per-corner radii: top-left, top-right, bottom-right, bottom-left");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_UIDESIGN, nullptr);
+
+  prop = RNA_def_property(srna, "fill_color", PROP_FLOAT, PROP_COLOR);
+  RNA_def_property_float_sdna(prop, nullptr, "fill_color");
+  RNA_def_property_array(prop, 4);
+  RNA_def_property_ui_text(prop, "Fill Color", "Fill color (RGBA, premultiplied)");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_UIDESIGN, nullptr);
+
+  prop = RNA_def_property(srna, "stroke_color", PROP_FLOAT, PROP_COLOR);
+  RNA_def_property_float_sdna(prop, nullptr, "stroke_color");
+  RNA_def_property_array(prop, 4);
+  RNA_def_property_ui_text(prop, "Stroke Color", "Stroke color (RGBA, premultiplied)");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_UIDESIGN, nullptr);
+
+  prop = RNA_def_property(srna, "stroke_width", PROP_FLOAT, PROP_PIXEL);
+  RNA_def_property_range(prop, 0.0f, 1024.0f);
+  RNA_def_property_ui_text(prop, "Stroke Width", "Stroke thickness in canvas pixels");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_UIDESIGN, nullptr);
+
+  prop = RNA_def_property(srna, "opacity", PROP_FLOAT, PROP_FACTOR);
+  RNA_def_property_range(prop, 0.0f, 1.0f);
+  RNA_def_property_ui_text(prop, "Opacity", "Opacity multiplier applied during draw");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_UIDESIGN, nullptr);
+
+  prop = RNA_def_property(srna, "select", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "flag", UI_DESIGN_NODE_SELECTED);
+  RNA_def_property_ui_text(prop, "Select", "Whether this node is selected");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_UIDESIGN, nullptr);
+
+  prop = RNA_def_property(srna, "hide", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "flag", UI_DESIGN_NODE_HIDDEN);
+  RNA_def_property_ui_text(prop, "Hide", "Hide from canvas");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_UIDESIGN, nullptr);
+
+  prop = RNA_def_property(srna, "lock", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "flag", UI_DESIGN_NODE_LOCKED);
+  RNA_def_property_ui_text(prop, "Lock", "Prevent edits");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_UIDESIGN, nullptr);
+
+  prop = RNA_def_property(srna, "children", PROP_COLLECTION, PROP_NONE);
+  RNA_def_property_collection_sdna(prop, nullptr, "children", nullptr);
+  RNA_def_property_struct_type(prop, "UIDesignNode");
+  RNA_def_property_ui_text(prop, "Children", "Child nodes (for FRAME/GROUP)");
+}
+
+static void rna_def_space_uidesign(BlenderRNA *brna)
+{
+  StructRNA *srna;
+  PropertyRNA *prop;
+
+  srna = RNA_def_struct(brna, "SpaceUIDesign", "Space");
+  RNA_def_struct_sdna(srna, "SpaceUIDesign");
+  RNA_def_struct_ui_text(
+      srna, "Space UI Design", "2D canvas for UI/UX design assembly");
+
+  prop = RNA_def_property(srna, "doc_name", PROP_STRING, PROP_NONE);
+  RNA_def_property_ui_text(prop, "Document Name", "Display name of the design document");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_UIDESIGN, nullptr);
+
+  prop = RNA_def_property(srna, "show_grid", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "flag", UI_DESIGN_SPACE_SHOW_GRID);
+  RNA_def_property_ui_text(prop, "Show Grid", "Draw the canvas reference grid");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_UIDESIGN, nullptr);
+
+  prop = RNA_def_property(srna, "show_rulers", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "flag", UI_DESIGN_SPACE_SHOW_RULERS);
+  RNA_def_property_ui_text(prop, "Show Rulers", "Display top/left rulers");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_UIDESIGN, nullptr);
+
+  prop = RNA_def_property(srna, "snap_to_grid", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "flag", UI_DESIGN_SPACE_SNAP_TO_GRID);
+  RNA_def_property_ui_text(prop, "Snap to Grid", "Snap modal operations to the grid");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_UIDESIGN, nullptr);
+
+  prop = RNA_def_property(srna, "grid_spacing", PROP_FLOAT, PROP_PIXEL);
+  RNA_def_property_range(prop, 1.0f, 1024.0f);
+  RNA_def_property_ui_text(
+      prop, "Grid Spacing", "Spacing of the minor grid in canvas units");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_UIDESIGN, nullptr);
+
+  prop = RNA_def_property(srna, "grid_subdivisions", PROP_INT, PROP_NONE);
+  RNA_def_property_range(prop, 1, 256);
+  RNA_def_property_ui_text(
+      prop, "Grid Subdivisions", "Minor steps per major grid line");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_UIDESIGN, nullptr);
+
+  prop = RNA_def_property(srna, "background_color", PROP_FLOAT, PROP_COLOR);
+  RNA_def_property_float_sdna(prop, nullptr, "background_color");
+  RNA_def_property_array(prop, 4);
+  RNA_def_property_ui_text(prop, "Background Color", "Canvas background color");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_UIDESIGN, nullptr);
+
+  prop = RNA_def_property(srna, "nodes", PROP_COLLECTION, PROP_NONE);
+  RNA_def_property_collection_sdna(prop, nullptr, "nodes", nullptr);
+  RNA_def_property_struct_type(prop, "UIDesignNode");
+  RNA_def_property_ui_text(prop, "Nodes", "Top-level nodes on the canvas");
+}
+
 /* Filter for datablock types in link/append. */
 static void rna_def_fileselect_idfilter(BlenderRNA *brna)
 {
@@ -9413,6 +9567,8 @@ void RNA_def_space(BlenderRNA *brna)
   rna_def_space_node(brna);
   rna_def_space_clip(brna);
   rna_def_space_spreadsheet(brna);
+  rna_def_uidesign_node(brna);
+  rna_def_space_uidesign(brna);
 }
 
 }  // namespace blender
