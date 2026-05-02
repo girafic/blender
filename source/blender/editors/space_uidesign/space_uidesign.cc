@@ -10,10 +10,10 @@
  * assembling user interfaces - similar in spirit to Figma or Penpot, but
  * fully native to Blender.
  *
- * Phase 1 keeps the design data (frames, shapes, text) inline on the
- * #SpaceUIDesign struct so the editor can be exercised end-to-end without
- * touching the ID-block subsystem. Promoting the document to a real ID-block
- * (`ID_UI`) is tracked as a follow-up.
+ * The design data (frames, shapes, text) lives inline on the #SpaceUIDesign
+ * struct so the editor can be exercised end-to-end without touching the
+ * ID-block subsystem. Promoting the document to a real ID-block (`ID_UI`) is
+ * tracked as a follow-up.
  */
 
 #include <cstdio>
@@ -33,6 +33,7 @@
 #include "BKE_screen.hh"
 
 #include "ED_screen.hh"
+#include "ED_select_utils.hh"
 #include "ED_space_api.hh"
 
 #include "UI_interface_c.hh"
@@ -47,7 +48,10 @@
 #include "GPU_state.hh"
 #include "GPU_vertex_format.hh"
 
+#include "RNA_access.hh"
+
 #include "WM_api.hh"
+#include "WM_keymap.hh"
 #include "WM_types.hh"
 
 #include "BLO_read_write.hh"
@@ -525,18 +529,71 @@ static void uidesign_blend_read_data(BlendDataReader *reader, SpaceLink *sl)
 /** \} */
 
 /* -------------------------------------------------------------------- */
-/** \name Operators / keymap (Phase 1 stubs)
+/** \name Operators / keymap
+ *
+ * Operator implementations live in `uidesign_ops.cc`. The hook here registers
+ * the `wmOperatorType` entries with the WM and wires the default keymap.
  * \{ */
 
 static void uidesign_operatortypes()
 {
-  /* Operators land in a follow-up commit. The hook is wired here so
-   * `ED_spacetypes_init` can find the space type and the menu path is stable. */
+  /* Add. */
+  WM_operatortype_append(UIDESIGN_OT_rectangle_add);
+  WM_operatortype_append(UIDESIGN_OT_ellipse_add);
+  WM_operatortype_append(UIDESIGN_OT_frame_add);
+  /* Selection. */
+  WM_operatortype_append(UIDESIGN_OT_select);
+  WM_operatortype_append(UIDESIGN_OT_select_all);
+  WM_operatortype_append(UIDESIGN_OT_select_box);
+  /* Transform. */
+  WM_operatortype_append(UIDESIGN_OT_translate);
+  /* Edit. */
+  WM_operatortype_append(UIDESIGN_OT_delete);
 }
 
 static void uidesign_keymap(wmKeyConfig *keyconf)
 {
-  WM_keymap_ensure(keyconf, "UI Design Editor", SPACE_UIDESIGN, RGN_TYPE_WINDOW);
+  /* Editor-wide keymap (also covers the canvas region via the space-type id). */
+  wmKeyMap *keymap = WM_keymap_ensure(
+      keyconf, "UI Design Editor", SPACE_UIDESIGN, RGN_TYPE_WINDOW);
+
+  using P = KeyMapItem_Params;
+
+  /* Click - select. */
+  P click{LEFTMOUSE, KM_CLICK, 0, 0, 0};
+  WM_keymap_add_item(keymap, "UIDESIGN_OT_select", &click);
+
+  /* Shift-click - extend select. */
+  P shift_click{LEFTMOUSE, KM_CLICK, KM_SHIFT, 0, 0};
+  wmKeyMapItem *kmi = WM_keymap_add_item(keymap, "UIDESIGN_OT_select", &shift_click);
+  RNA_boolean_set(kmi->ptr, "extend", true);
+
+  /* Box select with B-key. */
+  P bkey{EVT_BKEY, KM_PRESS, 0, 0, 0};
+  WM_keymap_add_item(keymap, "UIDESIGN_OT_select_box", &bkey);
+
+  /* (De)select all (A / Alt-A / Ctrl-I). */
+  P akey{EVT_AKEY, KM_PRESS, 0, 0, 0};
+  kmi = WM_keymap_add_item(keymap, "UIDESIGN_OT_select_all", &akey);
+  RNA_enum_set(kmi->ptr, "action", SEL_TOGGLE);
+
+  P alt_akey{EVT_AKEY, KM_PRESS, KM_ALT, 0, 0};
+  kmi = WM_keymap_add_item(keymap, "UIDESIGN_OT_select_all", &alt_akey);
+  RNA_enum_set(kmi->ptr, "action", SEL_DESELECT);
+
+  P ctrl_ikey{EVT_IKEY, KM_PRESS, KM_CTRL, 0, 0};
+  kmi = WM_keymap_add_item(keymap, "UIDESIGN_OT_select_all", &ctrl_ikey);
+  RNA_enum_set(kmi->ptr, "action", SEL_INVERT);
+
+  /* Move (G), delete (X / Delete). */
+  P gkey{EVT_GKEY, KM_PRESS, 0, 0, 0};
+  WM_keymap_add_item(keymap, "UIDESIGN_OT_translate", &gkey);
+
+  P xkey{EVT_XKEY, KM_PRESS, 0, 0, 0};
+  WM_keymap_add_item(keymap, "UIDESIGN_OT_delete", &xkey);
+
+  P delkey{EVT_DELKEY, KM_PRESS, 0, 0, 0};
+  WM_keymap_add_item(keymap, "UIDESIGN_OT_delete", &delkey);
 }
 
 /** \} */

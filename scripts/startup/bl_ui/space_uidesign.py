@@ -27,7 +27,9 @@ class UIDESIGN_MT_editor_menus(Menu):
     def draw(self, _context):
         layout = self.layout
         layout.menu("UIDESIGN_MT_view")
+        layout.menu("UIDESIGN_MT_select")
         layout.menu("UIDESIGN_MT_add")
+        layout.menu("UIDESIGN_MT_edit")
 
 
 class UIDESIGN_MT_view(Menu):
@@ -50,8 +52,32 @@ class UIDESIGN_MT_add(Menu):
 
     def draw(self, _context):
         layout = self.layout
-        # Placeholders - operators land in Phase 2.
-        layout.label(text="(Operators arrive in Phase 2)", icon='INFO')
+        layout.operator_context = 'INVOKE_DEFAULT'
+        layout.operator("uidesign.rectangle_add", text="Rectangle", icon='MESH_PLANE')
+        layout.operator("uidesign.ellipse_add", text="Ellipse", icon='MESH_CIRCLE')
+        layout.operator("uidesign.frame_add", text="Frame", icon='OUTLINER_OB_LATTICE')
+
+
+class UIDESIGN_MT_select(Menu):
+    bl_label = "Select"
+
+    def draw(self, _context):
+        layout = self.layout
+        layout.operator("uidesign.select_all", text="All").action = 'SELECT'
+        layout.operator("uidesign.select_all", text="None").action = 'DESELECT'
+        layout.operator("uidesign.select_all", text="Invert").action = 'INVERT'
+        layout.separator()
+        layout.operator("uidesign.select_box", text="Box Select")
+
+
+class UIDESIGN_MT_edit(Menu):
+    bl_label = "Edit"
+
+    def draw(self, _context):
+        layout = self.layout
+        layout.operator_context = 'INVOKE_DEFAULT'
+        layout.operator("uidesign.translate", text="Move")
+        layout.operator("uidesign.delete", text="Delete")
 
 
 class UIDESIGN_PT_view(Panel):
@@ -133,7 +159,9 @@ classes = (
     UIDESIGN_HT_header,
     UIDESIGN_MT_editor_menus,
     UIDESIGN_MT_view,
+    UIDESIGN_MT_select,
     UIDESIGN_MT_add,
+    UIDESIGN_MT_edit,
     UIDESIGN_PT_view,
     UIDESIGN_PT_layers,
     UIDESIGN_PT_properties,

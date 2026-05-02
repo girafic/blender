@@ -12,6 +12,7 @@ set(INC_SYS
 
 set(SRC
   space_uidesign.cc
+  uidesign_ops.cc
 
   uidesign_intern.hh
 )

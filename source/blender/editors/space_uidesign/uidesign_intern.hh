@@ -29,10 +29,6 @@ struct SpaceUIDesign_Runtime {
 /* `space_uidesign.cc` */
 void main_region_draw(const bContext *C, ARegion *region);
 
-/* `uidesign_ops.cc` */
-void operatortypes_register();
-void keymap_register(wmKeyConfig *keyconf);
-
 /* Default canvas content for new spaces. */
 void document_init_default(SpaceUIDesign *suid);
 void document_free(SpaceUIDesign *suid);
@@ -41,6 +37,30 @@ SpaceUIDesign *document_duplicate(const SpaceUIDesign *src);
 /** Recursively free a node's children and type-specific payload. */
 void node_free(UIDesignNode *node);
 
+/** Walk all top-level nodes (for now ignores children/groups for hit-tests). */
+void deselect_all(SpaceUIDesign *suid);
+/** Topmost (last in list) node containing the canvas-space point, or null. */
+UIDesignNode *node_at_point(SpaceUIDesign *suid, const float pt[2]);
+
 }  // namespace ed::uidesign
+
+}  // namespace blender
+
+/* -------------------------------------------------------------------- *
+ * Operators - declared in C++ namespace `blender` so they match Blender's
+ * convention for `wmOperatorType` callbacks (`OPNAME_OT_action`).
+ * -------------------------------------------------------------------- */
+
+namespace blender {
+
+/* `uidesign_ops.cc` */
+void UIDESIGN_OT_rectangle_add(wmOperatorType *ot);
+void UIDESIGN_OT_ellipse_add(wmOperatorType *ot);
+void UIDESIGN_OT_frame_add(wmOperatorType *ot);
+void UIDESIGN_OT_delete(wmOperatorType *ot);
+void UIDESIGN_OT_select(wmOperatorType *ot);
+void UIDESIGN_OT_select_all(wmOperatorType *ot);
+void UIDESIGN_OT_select_box(wmOperatorType *ot);
+void UIDESIGN_OT_translate(wmOperatorType *ot);
 
 }  // namespace blender
